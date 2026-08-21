@@ -1,0 +1,99 @@
+/* ============================================================
+   Tailwind CSS 入口（v3）
+   配色沿用原设计 token（hex 值完全一致）：
+   slate-900/800/700/600/400/300/200 + orange-500/400/600 + red/green-500
+   字体：思源黑体 Noto Sans SC（备用微软雅黑）
+   ============================================================ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-slate-900 text-slate-200 font-body text-[14px] leading-[1.5] antialiased;
+  }
+
+  /* 键盘焦点可见（不删 focus ring） */
+  :focus-visible {
+    outline: 2px solid #fb923c; /* orange-400 */
+    outline-offset: 2px;
+  }
+
+  /* 尊重系统减弱动效偏好 */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* 面板通用 */
+  .panel {
+    @apply bg-slate-800 border border-slate-700 rounded-xl p-4;
+  }
+  .panel-title {
+    @apply font-display text-[15px] font-normal tracking-[0.5px] mb-3.5 text-slate-200 flex items-center gap-2;
+  }
+  .panel-title::before {
+    content: '';
+    width: 4px;
+    height: 16px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #f97316, #ea580c); /* orange-500 → orange-600 */
+    flex-shrink: 0;
+  }
+
+  /* 通用按钮 */
+  .btn {
+    @apply inline-flex items-center gap-1.5 px-3.5 py-[7px] rounded-lg border border-slate-700 bg-slate-700 text-slate-200 font-body text-[13px] font-semibold cursor-pointer;
+    transition:
+      border-color 0.2s,
+      color 0.2s,
+      background 0.2s,
+      transform 0.1s;
+  }
+  .btn svg {
+    @apply w-4 h-4 shrink-0;
+  }
+  .btn:hover {
+    @apply border-orange-400 text-orange-400;
+  }
+  .btn:active {
+    @apply scale-[0.97];
+  }
+  .btn.ghost {
+    @apply bg-transparent;
+  }
+  .btn.danger:hover {
+    @apply border-red-500 text-red-500;
+  }
+  .btn:disabled {
+    @apply opacity-50 cursor-not-allowed;
+  }
+}
+
+/* 滚动条（浏览器私有样式，无 Tailwind 等价物，保持原样） */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #34345e;
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #45457a;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
