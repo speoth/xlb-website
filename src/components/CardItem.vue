@@ -67,18 +67,18 @@ function isImageSrc(v: string): boolean {
     <!-- 开发商 / 发行商 / 发售时间：弹性布局 8px 小字（无分隔线） -->
     <div class="mt-auto flex items-center justify-between gap-2.5 py-1.5 px-0.5">
       <div class="stat flex gap-0.5 min-w-0">
-        <span class="text-[8px] leading-[1.5] text-slate-400 tracking-[1px]">开发商</span><b
-          class="text-[8px] leading-[1.5] font-semibold text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">{{
+        <span class="text-[10px] leading-[1.5] text-slate-400 tracking-[1px]">开发商</span><b
+          class="text-[10px] leading-[1.5] font-semibold text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">{{
             row.studio || '—' }}</b>
       </div>
       <div class="stat flex gap-0.5 min-w-0">
-        <span class="text-[8px] leading-[1.5] text-slate-400 tracking-[1px]">发行商</span><b
-          class="text-[8px] leading-[1.5] font-semibold text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">{{
+        <span class="text-[10px] leading-[1.5] text-slate-400 tracking-[1px]">发行商</span><b
+          class="text-[10px] leading-[1.5] font-semibold text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">{{
             row.publisher || '—' }}</b>
       </div>
       <div class="stat flex gap-0.5 min-w-0">
-        <span class="text-[8px] leading-[1.5] text-slate-400 tracking-[1px]">发售时间</span><b
-          class="text-[8px] leading-[1.5] font-semibold text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">{{
+        <span class="text-[10px] leading-[1.5] text-slate-400 tracking-[1px]">发售时间</span><b
+          class="text-[10px] leading-[1.5] font-semibold text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">{{
             row.release || '—' }}</b>
       </div>
     </div>
