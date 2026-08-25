@@ -1,8 +1,10 @@
 /* ============================================================
    Tailwind CSS 入口（v3）
-   配色沿用原设计 token（hex 值完全一致）：
-   slate-900/800/700/600/400/300/200 + orange-500/400/600 + red/green-500
-   字体：思源黑体 Noto Sans SC（备用微软雅黑）
+   开发者工具风格（Chrome DevTools / VS Code Dark）：
+   - 近黑底 + 发丝线边框 + 扁平面板
+   - 单一强调色 orange（与品牌/导出卡片一致，扁平使用）
+   - mono 等宽字用于技术性信息（表头、行号、状态栏、快捷键）
+   - 无装饰性渐变、无光晕阴影
    ============================================================ */
 @tailwind base;
 @tailwind components;
@@ -16,13 +18,18 @@
   }
 
   body {
-    @apply bg-slate-900 text-slate-200 font-body text-[14px] leading-[1.5] antialiased;
+    @apply bg-slate-950 text-slate-300 font-body text-[13px] leading-[1.5] antialiased;
   }
 
-  /* 键盘焦点可见（不删 focus ring） */
+  /* 键盘焦点可见（不删 focus ring），dev-tool 风格：accent 色 + 细 ring */
   :focus-visible {
     outline: 2px solid #fb923c; /* orange-400 */
     outline-offset: 2px;
+  }
+
+  /* 文本选区：强调色半透明 */
+  ::selection {
+    background: rgba(249, 115, 22, 0.28);
   }
 
   /* 尊重系统减弱动效偏好 */
@@ -37,62 +44,75 @@
 }
 
 @layer components {
-  /* 面板通用 */
+  /* 面板：扁平 dev-tool 卡片，发丝线边框 */
   .panel {
-    @apply bg-slate-800 border border-slate-700 rounded-xl p-4;
-  }
-  .panel-title {
-    @apply font-display text-[15px] font-normal tracking-[0.5px] mb-3.5 text-slate-200 flex items-center gap-2;
-  }
-  .panel-title::before {
-    content: '';
-    width: 4px;
-    height: 16px;
-    border-radius: 2px;
-    background: linear-gradient(180deg, #f97316, #ea580c); /* orange-500 → orange-600 */
-    flex-shrink: 0;
+    @apply bg-slate-900/70 border border-slate-800 rounded-lg p-3.5;
   }
 
-  /* 通用按钮 */
+  /* 面板标题：等宽代码注释风 `// 标题` */
+  .panel-title {
+    @apply font-mono text-[11px] font-medium tracking-[0.14em] text-slate-500 mb-0 flex items-center gap-2 select-none;
+  }
+  .panel-title::before {
+    content: '//';
+    @apply text-orange-500/80 leading-none;
+  }
+
+  /* 通用按钮：扁平、描边、无缩放动画（dev-tool 交互语言） */
   .btn {
-    @apply inline-flex items-center gap-1.5 px-3.5 py-[7px] rounded-lg border border-slate-700 bg-slate-700 text-slate-200 font-body text-[13px] font-semibold cursor-pointer;
+    @apply inline-flex items-center gap-1.5 px-3 h-[30px] rounded-md border border-slate-700 bg-slate-800/60 text-slate-300 font-body text-[12.5px] font-medium cursor-pointer select-none;
     transition:
-      border-color 0.2s,
-      color 0.2s,
-      background 0.2s,
-      transform 0.1s;
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s;
   }
   .btn svg {
     @apply w-4 h-4 shrink-0;
   }
   .btn:hover {
-    @apply border-orange-400 text-orange-400;
+    @apply border-orange-500/70 text-orange-300 bg-slate-800;
   }
   .btn:active {
-    @apply scale-[0.97];
+    @apply bg-slate-700;
   }
   .btn.ghost {
     @apply bg-transparent;
   }
   .btn.danger:hover {
-    @apply border-red-500 text-red-500;
+    @apply border-red-500/70 text-red-400;
   }
   .btn:disabled {
-    @apply opacity-50 cursor-not-allowed;
+    @apply opacity-40 cursor-not-allowed;
+  }
+
+  /* 主操作按钮：纯色填充（唯一「亮」元素） */
+  .btn-primary {
+    @apply bg-orange-500 border-orange-500 text-white;
+  }
+  .btn-primary:hover {
+    @apply bg-orange-400 border-orange-400 text-white;
+  }
+  .btn-primary:active {
+    @apply bg-orange-600 border-orange-600;
+  }
+
+  /* 快捷键键帽 */
+  .kbd {
+    @apply inline-flex items-center justify-center min-w-[20px] h-[18px] px-1 rounded border border-slate-700 bg-slate-800 font-mono text-[10.5px] text-slate-400 leading-none;
   }
 }
 
-/* 滚动条（浏览器私有样式，无 Tailwind 等价物，保持原样） */
+/* 滚动条（浏览器私有样式，无 Tailwind 等价物）——中性 slate 色调 */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #34345e;
+  background: #2f3742;
   border-radius: 6px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #45457a;
+  background: #3d4754;
 }
 ::-webkit-scrollbar-track {
   background: transparent;

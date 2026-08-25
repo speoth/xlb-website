@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { BasicInfo, GameRow } from '../types'
 import { isRowEmpty } from '../utils/paste'
 import CardItem from './CardItem.vue'
@@ -7,20 +7,51 @@ import CardItem from './CardItem.vue'
 const props = defineProps<{ basic: BasicInfo; rows: GameRow[] }>()
 
 const cards = computed(() => props.rows.filter((r) => !isRowEmpty(r)))
+
+/* 预览尺寸实时读数（导出区元素尺寸），dev-tool 状态栏细节 */
+const exportArea = ref<HTMLElement | null>(null)
+const size = ref({ w: 640, h: 0 })
+let ro: ResizeObserver | null = null
+
+onMounted(() => {
+  ro = new ResizeObserver((entries) => {
+    const e = entries[0]
+    if (e) size.value = { w: e.contentRect.width, h: Math.round(e.contentRect.height) }
+  })
+  if (exportArea.value) ro.observe(exportArea.value)
+})
+onBeforeUnmount(() => ro?.disconnect())
 </script>
 
 <template>
   <div class="preview-wrap h-full overflow-auto">
+    <!-- 预览工具栏（不在导出区域内） -->
+    <div
+      class="sticky top-0 z-10 h-[30px] flex items-center justify-between gap-3 px-3.5 border-b border-slate-800 bg-slate-900/80 backdrop-blur-sm select-none"
+    >
+      <span class="flex items-center gap-2 font-mono text-[11px] tracking-[0.12em] text-slate-500">
+        <span class="w-1.5 h-1.5 rounded-full bg-orange-500" aria-hidden="true"></span>
+        PREVIEW
+      </span>
+      <span class="font-mono text-[11px] text-slate-500 tabular-nums">{{ size.w }} × {{ size.h }}px · @2x</span>
+    </div>
+
     <!-- #export-area 是导出目标节点，只包含横幅 + 卡片，不含任何按钮 -->
-    <div id="export-area"
-      class="export-area w-[640px] mx-auto pb-8 bg-slate-900 bg-[linear-gradient(180deg,#1e293b_0%,#0f172a_45%,#020617_100%)]">
+    <div
+      ref="exportArea"
+      id="export-area"
+      class="export-area w-[640px] mx-auto pb-8 bg-slate-900 bg-[linear-gradient(180deg,#1e293b_0%,#0f172a_45%,#020617_100%)]"
+    >
       <div
-        class="banner relative overflow-hidden px-8 pt-[30px] pb-[26px] ">
+        class="banner relative overflow-hidden px-8 pt-[30px] pb-[26px] "
+      >
         <div
-          class="banner-deco banner-deco-1 absolute rounded-full blur-[60px] pointer-events-none w-[260px] h-[260px] -right-10 -top-[100px] ">
+          class="banner-deco banner-deco-1 absolute rounded-full blur-[60px] pointer-events-none w-[260px] h-[260px] -right-10 -top-[100px] "
+        >
         </div>
         <div
-          class="banner-deco banner-deco-2 absolute rounded-full blur-[60px] pointer-events-none w-[200px] h-[200px] left-[30%] -bottom-[120px]">
+          class="banner-deco banner-deco-2 absolute rounded-full blur-[60px] pointer-events-none w-[200px] h-[200px] left-[30%] -bottom-[120px]"
+        >
         </div>
         <!-- logo 浮动背景层：半透明 + 底部渐隐，轻轻浮于背景上 -->
         <div class="absolute  top-20 right-[-0px] -translate-y-1/2 w-[200px] pointer-events-none">

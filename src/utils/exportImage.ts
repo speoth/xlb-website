@@ -1,19 +1,11 @@
-import html2canvas from 'html2canvas'
-
-
-const fixStyle = document.createElement("style");
-document.head.appendChild(fixStyle);
-if (fixStyle.sheet) {
-  fixStyle.sheet.insertRule(
-    "body > div:last-child img { display: inline-block !important; }"
-  );
-}
+import { snapdom } from '@zumer/snapdom'
 
 
 /**
  * 将指定 DOM 节点导出为 PNG 图片下载
  * 1. 外部 http(s) 图片先 fetch 转 data URL，规避 canvas 跨域污染
- * 2. html2canvas 以 2x 高清渲染
+ * 2. snapdom 以 2x 高清渲染（scale=2 + dpr=1，精确对应原 html2canvas scale:2）
+ * 3. embedFonts 内联实际用到的 @font-face 子集，保证思源黑体在导出图里不变形
  */
 export async function exportAsImage(el: HTMLElement, fileName: string): Promise<void> {
   const imgs = Array.from(el.querySelectorAll('img'))
@@ -35,25 +27,23 @@ export async function exportAsImage(el: HTMLElement, fileName: string): Promise<
         })
         img.src = dataUrl
       } catch {
-        // 保持原样，html2canvas 尝试 useCORS
+        // 保持原样，snapdom 内置按 dataURL 内联失败时走 fallback
       }
     }),
   )
 
   try {
-    const canvas = await html2canvas(el, {
+    const result = await snapdom(el, {
       scale: 2,
-      useCORS: true,
+      dpr: 1,
       backgroundColor: '#0f1117',
-      logging: false,
-      windowWidth: el.scrollWidth,
+      embedFonts: true,
     })
+    const canvas = await result.toCanvas()
     const a = document.createElement('a')
     a.download = `${fileName || 'export'}.png`
     a.href = canvas.toDataURL('image/png')
     a.click()
-
-    fixStyle.remove();
   } finally {
     imgs.forEach((img, i) => {
       img.src = originals[i]

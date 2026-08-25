@@ -210,11 +210,9 @@ async function blobToDataUrl(url: string): Promise<string | null> {
 </script>
 
 <template>
-  <section class="panel table-panel">
-    <div class="panel-head flex items-center gap-3 mb-3 flex-wrap">
-      <h2 class="panel-title">数据表格</h2>
-      <span class="hint text-[12px] text-slate-400 flex-1">提示：可直接从 腾讯文档、excel等文档中 复制粘贴；点击封面缩略图后 Ctrl+V 可粘贴图片或图片地址</span>
-      <div class="actions flex gap-2">
+  <div class="table-panel flex flex-col gap-2.5">
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="actions flex gap-1.5 ml-auto">
         <button class="btn" @click="addRow">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v15m7.5-7.5h-15" /></svg>
           添加行
@@ -226,19 +224,24 @@ async function blobToDataUrl(url: string): Promise<string | null> {
       </div>
     </div>
 
-    <div class="table-wrap overflow-x-auto border border-slate-700 rounded-[10px]" @paste="onPaste">
-      <table class="data-table w-full border-collapse min-w-[940px] text-[13px]">
+    <div class="table-wrap overflow-x-auto border border-slate-800 rounded-lg" @paste="onPaste">
+      <table class="data-table w-full border-collapse min-w-[980px] text-[12.5px]">
         <thead>
           <tr v-for="headerGroup in table.getHeaderGroups()" :key="headerGroup.id">
             <th
+              class="sticky top-0 bg-slate-900 text-slate-500 font-mono font-normal text-[11px] tracking-[0.1em] text-left px-2.5 py-2.5 whitespace-nowrap border-b border-slate-800"
+            >
+              #
+            </th>
+            <th
               v-for="header in headerGroup.headers"
               :key="header.id"
-              class="sticky top-0 bg-slate-700 text-slate-400 font-display font-normal text-[12.5px] tracking-[0.5px] text-left px-2.5 py-2.5 whitespace-nowrap border-b border-slate-700"
+              class="sticky top-0 bg-slate-900 text-slate-500 font-mono font-normal text-[11px] tracking-[0.1em] text-left px-2.5 py-2.5 whitespace-nowrap border-b border-slate-800"
             >
               <FlexRender :render="header.column.columnDef.header" :props="header.getContext()" />
             </th>
             <th
-              class="sticky top-0 bg-slate-700 text-slate-400 font-display font-normal text-[12.5px] tracking-[0.5px] text-left px-2.5 py-2.5 whitespace-nowrap border-b border-slate-700"
+              class="sticky top-0 bg-slate-900 text-slate-500 font-mono font-normal text-[11px] tracking-[0.1em] text-left px-2.5 py-2.5 whitespace-nowrap border-b border-slate-800"
             >
               操作
             </th>
@@ -248,43 +251,46 @@ async function blobToDataUrl(url: string): Promise<string | null> {
           <tr
             v-for="(row, ri) in rows"
             :key="ri"
-            class="even:bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(249,115,22,0.08)]"
+            class="even:bg-white/[0.015] hover:bg-orange-500/[0.06]"
           >
-            <td v-for="col in COLUMNS_META" :key="col.key" class="px-2 py-1.5 border-b border-slate-700 align-middle">
+            <td class="px-2.5 py-1.5 border-b border-slate-800 align-middle font-mono text-[11px] text-slate-600 select-none">
+              {{ ri + 1 }}
+            </td>
+            <td v-for="col in COLUMNS_META" :key="col.key" class="px-2 py-1.5 border-b border-slate-800 align-middle">
               <!-- 封面列：预览（悬浮上传/清空 + 点击选中粘贴） + URL输入 -->
               <template v-if="col.key === 'cover'">
                 <div class="cover-cell flex items-center">
                   <div
                     class="cover-thumb relative group w-14 h-8 shrink-0 rounded-md overflow-hidden border flex items-center justify-center text-[10px] text-slate-400 cursor-pointer transition-shadow"
-                    :class="isCoverActive(ri) ? 'ring-2 ring-orange-400 border-orange-400' : 'border-slate-700 bg-slate-700'"
+                    :class="isCoverActive(ri) ? 'ring-2 ring-orange-400 border-orange-400' : 'border-slate-800 bg-slate-800/60'"
                     title="点击选中，Ctrl+V 可直接粘贴图片或图片地址"
                     @click="onFocus(ri, 'cover')"
                   >
                     <img v-if="isImageSrc(row.cover)" :src="row.cover" alt="" class="w-full h-full object-cover" />
                     <span v-else>无图</span>
-                    <!-- 悬浮操作：上传 / 清空（纯悬浮 1s 后浮现；点击选中后立即显示） -->
+                    <!-- 悬浮操作：上传 / 清空（悬浮 150ms 浮现；点击选中后立即显示） -->
                     <div
                       class="absolute inset-0 flex items-center justify-center gap-1 bg-black/60 pointer-events-none transition-[opacity,visibility] duration-150"
                       :class="isCoverActive(ri)
                         ? 'opacity-100 visible'
-                        : 'opacity-0 invisible group-hover:opacity-100 group-hover:visible group-hover:delay-1000'"
+                        : 'opacity-0 invisible group-hover:opacity-100 group-hover:visible group-hover:delay-150'"
                     >
                       <button
-                        class="pointer-events-auto w-5 h-5 rounded bg-slate-800 text-orange-300 flex items-center justify-center hover:bg-orange-500 hover:text-white transition-colors"
+                        class="pointer-events-auto w-6 h-6 rounded bg-slate-800 text-orange-300 flex items-center justify-center hover:bg-orange-500 hover:text-white transition-colors"
                         title="上传本地图片"
                         aria-label="上传本地封面图片"
                         @click.stop="triggerUpload(ri)"
                       >
-                        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z" /></svg>
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z" /></svg>
                       </button>
                       <button
                         v-if="row.cover"
-                        class="pointer-events-auto w-5 h-5 rounded bg-slate-800 text-red-300 flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors"
+                        class="pointer-events-auto w-6 h-6 rounded bg-slate-800 text-red-300 flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors"
                         title="清空封面"
                         aria-label="清空封面图片"
                         @click.stop="clearCover(ri)"
                       >
-                        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6l12 12" /></svg>
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6l12 12" /></svg>
                       </button>
                     </div>
                   </div>
@@ -293,7 +299,7 @@ async function blobToDataUrl(url: string): Promise<string | null> {
               <!-- 其他列：文本输入 -->
               <template v-else>
                 <input
-                  class="cell-input w-full px-2.5 py-[7px] border border-transparent rounded-md bg-transparent text-slate-200 text-[13px] outline-none transition-all hover:border-slate-700 focus:border-orange-500 focus:bg-slate-800 focus:shadow-[0_0_0_3px_rgba(249,115,22,0.15)]"
+                  class="cell-input w-full px-2 py-[6px] border border-transparent rounded-md bg-transparent text-slate-200 text-[12.5px] outline-none transition-all hover:border-slate-700 hover:bg-slate-800/40 focus:border-orange-500 focus:bg-slate-900 focus:ring-1 focus:ring-orange-500/30"
                   type="text"
                   :value="row[col.key]"
                   :title="String(row[col.key] || '')"
@@ -303,17 +309,17 @@ async function blobToDataUrl(url: string): Promise<string | null> {
               </template>
             </td>
             <!-- 行操作区：清空 / 删除 -->
-            <td class="px-2 py-1.5 border-b border-slate-700 align-middle whitespace-nowrap">
+            <td class="px-2 py-1.5 border-b border-slate-800 align-middle whitespace-nowrap">
               <div class="flex items-center gap-1.5">
                 <button
-                  class="text-[12px] leading-[1.5] px-2 py-1 rounded-md border border-slate-700 text-slate-400 transition-colors hover:text-orange-400 hover:border-orange-400"
+                  class="text-[11.5px] leading-[1.5] px-2.5 py-[5px] rounded-md border border-slate-800 text-slate-400 transition-colors hover:text-orange-400 hover:border-orange-500/70"
                   title="清空本行"
                   @click="clearRow(ri)"
                 >
                   清空
                 </button>
                 <button
-                  class="text-[12px] leading-[1.5] px-2 py-1 rounded-md border border-slate-700 text-slate-400 transition-colors hover:text-red-400 hover:border-red-400"
+                  class="text-[11.5px] leading-[1.5] px-2.5 py-[5px] rounded-md border border-slate-800 text-slate-400 transition-colors hover:text-red-400 hover:border-red-500/70"
                   title="删除本行"
                   @click="deleteRow(ri)"
                 >
@@ -327,5 +333,5 @@ async function blobToDataUrl(url: string): Promise<string | null> {
     </div>
 
     <input ref="fileInput" type="file" accept="image/*" hidden @change="onUpload" />
-  </section>
+  </div>
 </template>
