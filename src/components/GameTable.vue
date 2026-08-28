@@ -1,40 +1,56 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="TRow extends Record<string, string>">
 import { ref } from 'vue'
-import { createColumnHelper, getCoreRowModel, useVueTable, FlexRender } from '@tanstack/vue-table'
-import { COLUMNS_META, emptyRow, type GameRow } from '../types'
+import { getCoreRowModel, useVueTable, FlexRender, type ColumnDef } from '@tanstack/vue-table'
 import { parseTSV, isRowEmpty, parseHtmlTable, type PasteCell } from '../utils/paste'
 import { compressImage } from '../utils/image'
 
-const rows = defineModel<GameRow[]>({ required: true })
+const props = defineProps<{
+  /** 列元信息（顺序即表头顺序） */
+  columns: { key: string; label: string }[]
+  /** 空行工厂（不同页签列结构不同，各自独立） */
+  makeEmptyRow: () => TRow
+  /** 重点强调的列 key（如愿望单排名）：表头 + 输入框高亮 */
+  emphasizeKey?: string
+}>()
+
+const rows = defineModel<TRow[]>({ required: true })
 
 /* ---------- TanStack Table（用于表头/列结构，数据行直接用响应式 rows 渲染） ---------- */
-const columnHelper = createColumnHelper<GameRow>()
-const columns = COLUMNS_META.map((m) => columnHelper.accessor(m.key, { header: m.label, id: m.key }))
+const tableColumns: ColumnDef<TRow, string>[] = props.columns.map((m) => ({
+  id: m.key,
+  header: m.label,
+  accessorFn: (row: TRow) => row[m.key],
+}))
 
 const table = useVueTable({
   get data() {
     return rows.value
   },
-  columns,
+  columns: tableColumns,
   getCoreRowModel: getCoreRowModel(),
 })
 
 /* ---------- 编辑状态 ---------- */
-const focus = ref<{ row: number; col: keyof GameRow } | null>(null)
+const focus = ref<{ row: number; col: string } | null>(null)
 const uploadTarget = ref<number | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 
-function onFocus(row: number, col: keyof GameRow) {
+function onFocus(row: number, col: string) {
   focus.value = { row, col }
 }
 
+/** 写入单元格（泛型行只能读索引，写需经 Record 断言） */
+function setCell(row: TRow, key: string, value: string) {
+  ;(row as Record<string, string>)[key] = value
+}
+
 function addRow() {
-  rows.value.push(emptyRow())
+  rows.value.push(props.makeEmptyRow())
 }
 
 function clearAll() {
   if (window.confirm('确定清空所有表格数据吗？此操作不可撤销。')) {
-    rows.value = [emptyRow()]
+    rows.value = [props.makeEmptyRow()]
     focus.value = null
   }
 }
@@ -50,18 +66,18 @@ function isCoverActive(ri: number): boolean {
 
 /** 清空某行封面 */
 function clearCover(ri: number) {
-  rows.value[ri].cover = ''
+  setCell(rows.value[ri], 'cover', '')
 }
 
 /** 清空某行全部字段 */
 function clearRow(ri: number) {
-  Object.assign(rows.value[ri], emptyRow())
+  Object.assign(rows.value[ri], props.makeEmptyRow())
 }
 
 /** 删除某行；删除后至少保留一个空行 */
 function deleteRow(ri: number) {
   rows.value.splice(ri, 1)
-  if (!rows.value.length) rows.value.push(emptyRow())
+  if (!rows.value.length) rows.value.push(props.makeEmptyRow())
   if (focus.value && focus.value.row >= rows.value.length) focus.value = null
 }
 
@@ -81,7 +97,7 @@ async function onUpload(e: Event) {
   const reader = new FileReader()
   reader.onload = async () => {
     const compressed = await compressImage(reader.result as string, 360, 0.82)
-    rows.value[row].cover = compressed
+    setCell(rows.value[row], 'cover', compressed)
   }
   reader.readAsDataURL(file)
   input.value = ''
@@ -120,7 +136,7 @@ function onPaste(e: ClipboardEvent) {
     const map = matrix[r].map((cell) => {
       const label = cell.text.trim()
       if (!label) return -1
-      return COLUMNS_META.findIndex((m) => m.label === label || m.label.includes(label) || label.includes(m.label))
+      return props.columns.findIndex((m) => m.label === label || m.label.includes(label) || label.includes(m.label))
     })
     if (map.some((i) => i >= 0)) {
       headerRow = r
@@ -128,7 +144,7 @@ function onPaste(e: ClipboardEvent) {
       break
     }
   }
-  if (headerRow === -1) colMap = COLUMNS_META.map((_, i) => i)
+  if (headerRow === -1) colMap = props.columns.map((_, i) => i)
   const data = headerRow === -1 ? matrix : matrix.slice(headerRow + 1)
   if (!data.length) return
 
@@ -141,38 +157,38 @@ function onPaste(e: ClipboardEvent) {
       ? 0
       : rows.value.length
   const colStart = focus.value
-    ? Math.max(0, COLUMNS_META.findIndex((m) => m.key === focus.value!.col))
+    ? Math.max(0, props.columns.findIndex((m) => m.key === focus.value!.col))
     : 0
   const useColMap = !focus.value
 
   // 确保目标行存在
-  while (rows.value.length < rowStart + data.length) rows.value.push(emptyRow())
+  while (rows.value.length < rowStart + data.length) rows.value.push(props.makeEmptyRow())
 
   // 封面图片处理任务（data/blob URL 需转 dataURL 压缩，异步）
   const coverTasks: Promise<void>[] = []
   data.forEach((cells, di) => {
     cells.forEach((cell, sj) => {
       let ci = useColMap ? (colMap[sj] ?? -1) : colStart + sj
-      if (ci < 0 || ci >= COLUMNS_META.length) return
-      const key = COLUMNS_META[ci].key
+      if (ci < 0 || ci >= props.columns.length) return
+      const key = props.columns[ci].key
       const target = rows.value[rowStart + di]
 
       if (key === 'cover') {
         if (cell.img) {
           if (/^data:image/i.test(cell.img)) {
             // base64 图片：压缩后存储，避免撑爆 localStorage
-            coverTasks.push(compressImage(cell.img, 360, 0.82).then((v) => { target.cover = v }))
+            coverTasks.push(compressImage(cell.img, 360, 0.82).then((v) => { setCell(target, 'cover', v) }))
           } else if (cell.img.startsWith('blob:')) {
             // 临时 blob URL：转 dataURL 持久化
-            coverTasks.push(blobToDataUrl(cell.img).then((v) => { if (v) target.cover = v }))
+            coverTasks.push(blobToDataUrl(cell.img).then((v) => { if (v) setCell(target, 'cover', v) }))
           } else {
-            target.cover = cell.img
+            setCell(target, 'cover', cell.img)
           }
         } else if (cell.text) {
-          target.cover = cell.text
+          setCell(target, 'cover', cell.text)
         }
       } else {
-        target[key] = cell.text
+        setCell(target, key, cell.text)
       }
     })
   })
@@ -186,7 +202,7 @@ function pasteImageToCover(file: File) {
   const reader = new FileReader()
   reader.onload = async () => {
     const compressed = await compressImage(reader.result as string, 360, 0.82)
-    rows.value[targetRow].cover = compressed
+    setCell(rows.value[targetRow], 'cover', compressed)
     focus.value = { row: targetRow, col: 'cover' }
   }
   reader.readAsDataURL(file)
@@ -236,8 +252,10 @@ async function blobToDataUrl(url: string): Promise<string | null> {
             <th
               v-for="header in headerGroup.headers"
               :key="header.id"
-              class="sticky top-0 bg-slate-900 text-slate-500 font-mono font-normal text-[11px] tracking-[0.1em] text-left px-2.5 py-2.5 whitespace-nowrap border-b border-slate-800"
+              class="sticky top-0 font-mono font-normal text-[11px] tracking-[0.1em] text-left px-2.5 py-2.5 whitespace-nowrap border-b border-slate-800"
+              :class="header.id === emphasizeKey ? 'bg-orange-500/[0.12] text-orange-400' : 'bg-slate-900 text-slate-500'"
             >
+              <span v-if="header.id === emphasizeKey" class="text-orange-500" aria-hidden="true">★ </span>
               <FlexRender :render="header.column.columnDef.header" :props="header.getContext()" />
             </th>
             <th
@@ -256,7 +274,7 @@ async function blobToDataUrl(url: string): Promise<string | null> {
             <td class="px-2.5 py-1.5 border-b border-slate-800 align-middle font-mono text-[11px] text-slate-600 select-none">
               {{ ri + 1 }}
             </td>
-            <td v-for="col in COLUMNS_META" :key="col.key" class="px-2 py-1.5 border-b border-slate-800 align-middle">
+            <td v-for="col in props.columns" :key="col.key" class="px-2 py-1.5 border-b border-slate-800 align-middle">
               <!-- 封面列：预览（悬浮上传/清空 + 点击选中粘贴） + URL输入 -->
               <template v-if="col.key === 'cover'">
                 <div class="cover-cell flex items-center">
@@ -296,6 +314,18 @@ async function blobToDataUrl(url: string): Promise<string | null> {
                   </div>
                 </div>
               </template>
+              <!-- 强调列（如愿望单排名）：输入框高亮 -->
+              <template v-else-if="col.key === emphasizeKey">
+                <input
+                  class="cell-input w-full px-2 py-[6px] border border-orange-500/60 rounded-md bg-orange-500/[0.08] text-orange-100 font-semibold text-[12.5px] outline-none transition-all hover:border-orange-400 focus:border-orange-500 focus:bg-orange-500/[0.12] focus:ring-1 focus:ring-orange-500/40"
+                  type="text"
+                  :value="row[col.key]"
+                  :title="String(row[col.key] || '')"
+                  placeholder="如 #12"
+                  @focus="onFocus(ri, col.key)"
+                  @input="setCell(row, col.key, ($event.target as HTMLInputElement).value)"
+                />
+              </template>
               <!-- 其他列：文本输入 -->
               <template v-else>
                 <input
@@ -304,7 +334,7 @@ async function blobToDataUrl(url: string): Promise<string | null> {
                   :value="row[col.key]"
                   :title="String(row[col.key] || '')"
                   @focus="onFocus(ri, col.key)"
-                  @input="row[col.key] = ($event.target as HTMLInputElement).value"
+                  @input="setCell(row, col.key, ($event.target as HTMLInputElement).value)"
                 />
               </template>
             </td>

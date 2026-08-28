@@ -1,12 +1,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { BasicInfo, GameRow } from '../types'
+import type { BasicInfo, GameRow, UpcomingGameRow } from '../types'
 import { isRowEmpty } from '../utils/paste'
 import CardItem from './CardItem.vue'
+import UpcomingCardItem from './UpcomingCardItem.vue'
 
-const props = defineProps<{ basic: BasicInfo; rows: GameRow[] }>()
+const props = defineProps<{
+  basic: BasicInfo
+  rows: GameRow[] | UpcomingGameRow[]
+  /** 页签模式：sales=销量盘点 / upcoming=月度即将发售 */
+  mode: 'sales' | 'upcoming'
+}>()
 
 const cards = computed(() => props.rows.filter((r) => !isRowEmpty(r)))
+
+/* 横幅标签：随模式切换（upcoming 无统计时段字段，不展示 period） */
+const bannerTag = computed(() =>
+  props.mode === 'upcoming'
+    ? '月度即将发售 · 愿望单热度榜'
+    : `国游销量榜统计 · 销量统计时段 · ${props.basic.period}`,
+)
 
 /* 预览尺寸实时读数（导出区元素尺寸），dev-tool 状态栏细节 */
 const exportArea = ref<HTMLElement | null>(null)
@@ -62,11 +75,11 @@ onBeforeUnmount(() => ro?.disconnect())
           />
           <div class="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-[#19233a] to-transparent"></div>
         </div>
-        <p v-if="basic.period" class="banner-tag relative text-[12px] leading-[1.5] tracking-[3px] text-orange-400 mb-2">
-          国游销量榜统计 · 销量统计时段 · {{ basic.period }}
+        <p v-if="mode === 'upcoming' || basic.period" class="banner-tag relative text-[12px] leading-[1.5] tracking-[3px] text-orange-400 mb-2">
+          {{ bannerTag }}
         </p>
         <h1 class="banner-title relative font-display text-[30px] font-black text-white tracking-[2px] leading-[1.5]">
-          {{ basic.title || '游戏销量盘点' }}
+          {{ basic.title || (mode === 'upcoming' ? '月度即将发售热门游戏' : '游戏销量盘点') }}
         </h1>
       </div>
 
@@ -75,11 +88,16 @@ onBeforeUnmount(() => ro?.disconnect())
       </div>
 
       <div v-else class="card-list flex flex-col gap-4 px-5 pt-5">
-        <CardItem v-for="(row, i) in cards" :key="i" :row="row" :rank="i + 1" />
+        <template v-if="mode === 'sales'">
+          <CardItem v-for="(row, i) in cards" :key="i" :row="row as GameRow" :rank="i + 1" />
+        </template>
+        <template v-else>
+          <UpcomingCardItem v-for="(row, i) in cards" :key="i" :row="row as UpcomingGameRow" :rank="i + 1" />
+        </template>
       </div>
 
       <footer class="export-footer mt-5 text-center text-[11px] leading-[1.5] text-slate-500 tracking-[1px]">
-        数据统计：国游销量榜
+        {{ mode === 'upcoming' ? '数据统计：Steam 愿望单热度榜' : '数据统计：国游销量榜' }}
       </footer>
     </div>
   </div>

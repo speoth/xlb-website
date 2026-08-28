@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import type { BasicInfo, GameRow } from './types'
-import { emptyRow } from './types'
+import { computed, ref, watch } from 'vue'
+import {
+  COLUMNS_META,
+  UPCOMING_COLUMNS_META,
+  emptyRow,
+  emptyUpcomingRow,
+  emptySalesTab,
+  emptyUpcomingTab,
+  type SalesTabState,
+  type TabId,
+  type UpcomingTabState,
+} from './types'
 import { loadState, saveState } from './utils/storage'
 import { exportAsImage } from './utils/exportImage'
 import BasicInfoForm from './components/BasicInfoForm.vue'
@@ -9,25 +18,43 @@ import GameTable from './components/GameTable.vue'
 import CardPreview from './components/CardPreview.vue'
 import AccordionSection from './components/AccordionSection.vue'
 
-const basic = ref<BasicInfo>({
-  title: '7月热门国产游戏销量盘点',
-  period: '7月1日-8月15日',
-})
-const rows = ref<GameRow[]>([emptyRow()])
+/* ---------- 页签：数据相互独立，切换 tab 页面整体切换 ---------- */
+const TABS: { id: TabId; label: string }[] = [
+  { id: 'sales', label: '月度销量盘点' },
+  { id: 'upcoming', label: '月度即将发售热门(愿望单)' },
+]
 
-// 恢复本地数据
+const activeTab = ref<TabId>('sales')
+const salesTab = ref<SalesTabState>(emptySalesTab())
+const upcomingTab = ref<UpcomingTabState>(emptyUpcomingTab())
+
+// 恢复本地数据（旧版 { basic, rows } 自动迁移为销量盘点页签）
 const saved = loadState()
 if (saved) {
-  basic.value = saved.basic
-  rows.value = saved.rows.length ? saved.rows : [emptyRow()]
+  activeTab.value = saved.activeTab
+  salesTab.value = saved.sales
+  upcomingTab.value = saved.upcoming
 }
+
+/* 当前页签的引用（表单 / 表格 / 预览共用，切换即整体切换） */
+const activeBasic = computed(() =>
+  activeTab.value === 'sales' ? salesTab.value.basic : upcomingTab.value.basic,
+)
+const activeRows = computed(() =>
+  activeTab.value === 'sales' ? salesTab.value.rows : upcomingTab.value.rows,
+)
+const activeTitle = computed(() => activeBasic.value.title || '游戏盘点')
 
 // 自动持久化 + 状态栏「上次保存」时间
 const lastSavedAt = ref('')
 watch(
-  [basic, rows],
+  [salesTab, upcomingTab, activeTab],
   () => {
-    saveState({ basic: basic.value, rows: rows.value })
+    saveState({
+      activeTab: activeTab.value,
+      sales: salesTab.value,
+      upcoming: upcomingTab.value,
+    })
     lastSavedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
   },
   { deep: true },
@@ -47,7 +74,7 @@ async function onExport() {
   try {
     const el = document.getElementById('export-area')
     if (!el) return
-    await exportAsImage(el, basic.value.title || '游戏销量盘点')
+    await exportAsImage(el, activeTitle.value)
   } catch (err) {
     console.error(err)
     alert('导出失败：部分封面图片可能不支持跨域访问，建议改用本地上传封面。')
@@ -81,7 +108,7 @@ async function onExport() {
         <span class="font-mono text-orange-500 text-[13px] select-none">~/</span>
         <span
           class="font-display text-[13px] font-medium tracking-[0.3px] text-slate-200 truncate"
-          >游戏销量盘点图生成器</span
+          >游戏盘点图生成器</span
         >
       </div>
       <div class="flex items-center gap-3 shrink-0">
@@ -122,32 +149,84 @@ async function onExport() {
       <aside
         class="min-h-0 lg:flex-1 lg:min-w-0 overflow-y-auto p-3.5 flex flex-col gap-3 border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-950"
       >
+        <!-- 页签切换：数据独立，切换后表单/表格/预览整体切换 -->
+        <div
+          class="tabs shrink-0 flex gap-1 p-1 rounded-lg border border-slate-800 bg-slate-900/70"
+          role="tablist"
+          aria-label="数据页签"
+        >
+          <button
+            v-for="t in TABS"
+            :key="t.id"
+            role="tab"
+            type="button"
+            :aria-selected="activeTab === t.id"
+            class="tab flex-1 h-[34px] rounded-md font-body text-[12.5px] font-medium cursor-pointer select-none transition-colors duration-150"
+            :class="
+              activeTab === t.id
+                ? 'bg-orange-500 text-white shadow-[0_2px_10px_rgba(249,115,22,0.35)]'
+                : 'text-slate-400 hover:text-orange-300 hover:bg-slate-800/70'
+            "
+            @click="activeTab = t.id"
+          >
+            {{ t.label }}
+          </button>
+        </div>
+
         <AccordionSection
           id="panel-basic"
           title="基础信息"
           :open="openPanel === 'basic'"
-          :hint="basic.title"
+          :hint="activeBasic.title"
           @toggle="togglePanel('basic')"
         >
-          <BasicInfoForm v-model="basic" />
+          <BasicInfoForm v-if="activeTab === 'sales'" v-model="salesTab.basic" />
+          <BasicInfoForm v-else v-model="upcomingTab.basic" hide-period />
         </AccordionSection>
 
         <AccordionSection
           id="panel-table"
           title="数据表格"
           :open="openPanel === 'table'"
-          hint="从 腾讯文档 / Excel 复制后 Ctrl+V 粘贴；点击封面缩略图后 Ctrl+V 可粘贴图片"
-          :badge="`${rows.length} 行`"
+          :hint="
+            activeTab === 'sales'
+              ? '从 腾讯文档 / Excel 复制后 Ctrl+V 粘贴；点击封面缩略图后 Ctrl+V 可粘贴图片'
+              : '填写本月即将发售的热门游戏；愿望单排名为重点强调项'
+          "
+          :badge="`${activeRows.length} 行`"
           @toggle="togglePanel('table')"
         >
-          <GameTable v-model="rows" />
+          <GameTable
+            v-if="activeTab === 'sales'"
+            v-model="salesTab.rows"
+            :columns="COLUMNS_META"
+            :make-empty-row="emptyRow"
+          />
+          <GameTable
+            v-else
+            v-model="upcomingTab.rows"
+            :columns="UPCOMING_COLUMNS_META"
+            :make-empty-row="emptyUpcomingRow"
+            emphasize-key="wishlist"
+          />
         </AccordionSection>
       </aside>
 
       <section
         class="min-h-0 w-full lg:w-[650px] lg:shrink-0 max-h-[60dvh] lg:max-h-none overflow-auto bg-slate-950"
       >
-        <CardPreview :basic="basic" :rows="rows" />
+        <CardPreview
+          v-if="activeTab === 'sales'"
+          mode="sales"
+          :basic="salesTab.basic"
+          :rows="salesTab.rows"
+        />
+        <CardPreview
+          v-else
+          mode="upcoming"
+          :basic="upcomingTab.basic"
+          :rows="upcomingTab.rows"
+        />
       </section>
     </main>
 
@@ -160,7 +239,8 @@ async function onExport() {
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
           就绪
         </span>
-        <span class="shrink-0">行 {{ rows.length }}</span>
+        <span class="shrink-0">行 {{ activeRows.length }}</span>
+        <span class="shrink-0 text-orange-500/80">{{ activeTab === 'sales' ? '销量盘点' : '即将发售' }}</span>
         <span v-if="lastSavedAt" class="truncate">已保存 {{ lastSavedAt }}</span>
       </div>
       <div class="flex items-center gap-2.5 shrink-0">
